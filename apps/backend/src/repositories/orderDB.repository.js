@@ -44,7 +44,7 @@ export const orderDB = {
   },
   createOrder(cartItems, calculatedAmount, userId) {
     //prevents PostgreSQL deadlocks
-    const sortedItems = [...cartItems].sort((a, b) => a.productId.localeCompare(b.product.id))
+    const sortedItems = [...cartItems].sort((a, b) => a.productId.localeCompare(b.productId))
 
     return prisma.$transaction(async (tx) => {
       for (const item of sortedItems) {

@@ -43,18 +43,37 @@ export const orderDB = {
     )
   },
   createOrder(cartItems, calculatedAmount, userId) {
-    return prisma.order.create({
-      data: {
-        userId,
-        totalAmount: calculatedAmount,
-        orderItems: {
-          create: cartItems.map((item) => ({
-            productId: item.product.id,
-            quantity: item.quantity,
-            priceAtPurchase: item.product.price,
-          })),
+    //prevents PostgreSQL deadlocks
+    const sortedItems = [...cartItems].sort((a, b) => a.productId.localeCompare(b.product.id))
+
+    return prisma.$transaction(async (tx) => {
+      for (const item of sortedItems) {
+        const updateResult = await tx.product.updateMany({
+          where: {
+            id: item.productId,
+            stock: { gte: item.quantity },
+          },
+          data: {
+            stock: { decrement: item.quantity },
+          },
+        })
+
+        if (updateResult.count === 0) throw new AppError(`Item ${item.productId} is out of stock`)
+      }
+
+      await prisma.order.create({
+        data: {
+          userId,
+          totalAmount: calculatedAmount,
+          orderItems: {
+            create: cartItems.map((item) => ({
+              productId: item.product.id,
+              quantity: item.quantity,
+              priceAtPurchase: item.product.price,
+            })),
+          },
         },
-      },
+      })
     })
   },
   findCartItems(userId) {

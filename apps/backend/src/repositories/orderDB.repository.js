@@ -61,7 +61,7 @@ export const orderDB = {
         if (updateResult.count === 0) throw new AppError(`Item ${item.productId} is out of stock`)
       }
 
-      await prisma.order.create({
+      await tx.order.create({
         data: {
           userId,
           totalAmount: calculatedAmount,

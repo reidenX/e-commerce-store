@@ -90,8 +90,8 @@ export const orderDB = {
       throw new AppError(`Webhook Error: ${err.message}`, 400)
     }
   },
-  fulfillPaidOrder(orderId, userId) {
-    return prisma.$transaction(async (tx) => {
+  async fulfillPaidOrder(orderId, userId) {
+    const wasFulfilled = await prisma.$transaction(async (tx) => {
       const updatedOrder = await tx.order.updateMany({
         where: { id: orderId, status: { not: 'paid' } },
         data: { status: 'paid' },
@@ -118,11 +118,11 @@ export const orderDB = {
         where: { userId },
       })
 
-      await safeAwait(redis.del(`cart_items:${userId}`))
-
       console.log('✅ Database updated successfully.')
       return true
     })
+
+    if (wasFulfilled) await safeAwait(redis.del(`cart_items:${userId}`))
   },
   updateStatus(orderId, userId, status) {
     const statuses = ['paid', 'failed', 'cancelled']
